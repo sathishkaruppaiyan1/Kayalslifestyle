@@ -1,3 +1,4 @@
+import { getSessionToken } from "@/contexts/AuthContext";
 import { useQuery, useInfiniteQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { Product, Category } from "@/types/product";
@@ -456,6 +457,11 @@ export const useSubmitWooCommerceReview = () => {
   };
 };
 
+const customerHeaders = (): Record<string, string> => {
+  const token = getSessionToken();
+  return token ? { "x-customer-token": token } : {};
+};
+
 export const useCreateOrder = () => {
   return async (orderData: CreateOrderData) => {
     console.log("Creating order with data:", orderData);
@@ -472,6 +478,7 @@ export const useCreateOrder = () => {
             "apikey": supabaseKey,
             "Authorization": `Bearer ${supabaseKey}`,
             "Content-Type": "application/json",
+            ...customerHeaders(),
           },
           body: JSON.stringify(orderData),
         }
@@ -542,8 +549,8 @@ export const useUserOrders = (email?: string, phone?: string) => {
       const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
       const supabaseKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 
+      // The server returns the orders of the phone number in the login token.
       const params = new URLSearchParams();
-      if (email) params.set("email", email);
       if (phone) params.set("phone", phone);
 
       const response = await fetch(
@@ -554,6 +561,7 @@ export const useUserOrders = (email?: string, phone?: string) => {
             "apikey": supabaseKey,
             "Authorization": `Bearer ${supabaseKey}`,
             "Content-Type": "application/json",
+            ...customerHeaders(),
           },
         }
       );

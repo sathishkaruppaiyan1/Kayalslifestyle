@@ -4,12 +4,15 @@ interface User {
   phoneNumber: string;
   name: string;
   email?: string;
+  /** Signed by whatsapp-verify-otp; proves this phone number to the server. */
+  token: string;
 }
 
 interface AuthContextType {
   user: User | null;
   isLoading: boolean;
-  login: (phoneNumber: string, name?: string, email?: string) => void;
+  /** Omit the token to update the profile of the current session. */
+  login: (phoneNumber: string, name?: string, email?: string, token?: string) => void;
   logout: () => void;
   isAuthenticated: boolean;
 }
@@ -17,6 +20,14 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 const SESSION_KEY = 'auth_session';
+
+export const getSessionToken = (): string | null => {
+  try {
+    return JSON.parse(localStorage.getItem(SESSION_KEY) || 'null')?.token ?? null;
+  } catch {
+    return null;
+  }
+};
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
@@ -29,11 +40,16 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       if (sessionData) {
         try {
           const session = JSON.parse(sessionData);
-          // Restore user session (no expiry check - stay logged in forever)
+          // Sessions saved before signed tokens existed must log in once more.
+          if (!session.token) {
+            localStorage.removeItem(SESSION_KEY);
+            return;
+          }
           setUser({
             phoneNumber: session.phoneNumber,
             name: session.name || `User ${session.phoneNumber}`,
             email: session.email,
+            token: session.token,
           });
         } catch (e) {
           console.warn("Failed to parse session data:", e);
@@ -47,19 +63,17 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }
   }, []);
 
-  const login = (phoneNumber: string, name?: string, email?: string) => {
+  const login = (phoneNumber: string, name?: string, email?: string, token?: string) => {
+    const sessionToken = token || getSessionToken();
+    if (!sessionToken) return;
     const userData: User = {
       phoneNumber,
       name: name || `User ${phoneNumber}`,
       email,
+      token: sessionToken,
     };
     setUser(userData);
-    
-    // Store session in localStorage forever (no expiry)
-    const session = {
-      ...userData,
-    };
-    localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+    localStorage.setItem(SESSION_KEY, JSON.stringify(userData));
   };
 
   const logout = () => {

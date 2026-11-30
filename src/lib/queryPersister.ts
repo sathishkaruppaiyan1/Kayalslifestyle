@@ -13,6 +13,9 @@ const NON_PERSISTABLE_PREFIXES = [
   'woocommerce-product-id-fast',
   'woocommerce-product-gallery',
   'woocommerce-products-infinite',
+  // Personal data stays in memory only
+  'user-orders',
+  'rewards',
 ];
 
 interface CacheData {

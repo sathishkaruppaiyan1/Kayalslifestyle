@@ -8,14 +8,15 @@ import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { CircleNotch, Phone, ChatText, Package, MapPin, User, SignOut, PencilSimple, FloppyDisk, X } from "@phosphor-icons/react";
+import { CircleNotch, Phone, ChatText, Package, MapPin, User, SignOut, PencilSimple, FloppyDisk, X, Crown, Gift, UsersThree, Cake } from "@phosphor-icons/react";
 import { useUserOrders, type WooCommerceOrder } from "@/hooks/useWooCommerce";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { BirthdayPanel, MembershipPanel, ReferralPanel, RewardsPanel } from "@/components/account/RewardPanels";
 
 type Step = "phone" | "otp" | "success";
-type AccountTab = "orders" | "addresses" | "details";
+type AccountTab = "orders" | "membership" | "rewards" | "referral" | "birthday" | "profile";
 
 const Account = () => {
   const navigate = useNavigate();
@@ -114,17 +115,12 @@ const Account = () => {
 
     setIsLoading(true);
     try {
-      // Update in Supabase users table
-      const { error } = await supabase
-        .from("users")
-        .update({
-          name: editedName || null,
-          email: editedEmail || null,
-          updated_at: new Date().toISOString(),
-        })
-        .eq("phone_number", user.phoneNumber);
-
-      if (error) throw error;
+      // The server checks the login token before saving.
+      const { data, error } = await supabase.functions.invoke("loyalty", {
+        headers: { "x-customer-token": user.token },
+        body: { action: "profile", name: editedName, email: editedEmail },
+      });
+      if (error || data?.error) throw new Error(data?.error || "Failed to update account details");
 
       // Update in AuthContext
       login(user.phoneNumber, editedName || undefined, editedEmail || undefined);
@@ -180,18 +176,30 @@ const Account = () => {
           </div>
 
           <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as AccountTab)} className="w-full">
-            <TabsList className="grid w-full grid-cols-3">
-              <TabsTrigger value="orders">
-                <Package className="mr-2 h-4 w-4" />
-                Orders
+            <TabsList className="grid h-auto w-full grid-cols-2 sm:grid-cols-3 lg:grid-cols-6">
+              <TabsTrigger value="orders" className="py-2">
+                <Package className="mr-2 h-4 w-4 shrink-0" />
+                My Orders
               </TabsTrigger>
-              <TabsTrigger value="addresses">
-                <MapPin className="mr-2 h-4 w-4" />
-                Addresses
+              <TabsTrigger value="membership" className="py-2">
+                <Crown className="mr-2 h-4 w-4 shrink-0" />
+                My Membership
               </TabsTrigger>
-              <TabsTrigger value="details">
-                <User className="mr-2 h-4 w-4" />
-                Account Details
+              <TabsTrigger value="rewards" className="py-2">
+                <Gift className="mr-2 h-4 w-4 shrink-0" />
+                My Rewards
+              </TabsTrigger>
+              <TabsTrigger value="referral" className="py-2">
+                <UsersThree className="mr-2 h-4 w-4 shrink-0" />
+                My Referral Code
+              </TabsTrigger>
+              <TabsTrigger value="birthday" className="py-2">
+                <Cake className="mr-2 h-4 w-4 shrink-0" />
+                My Birthday Coupon
+              </TabsTrigger>
+              <TabsTrigger value="profile" className="py-2">
+                <User className="mr-2 h-4 w-4 shrink-0" />
+                My Profile
               </TabsTrigger>
             </TabsList>
 
@@ -271,50 +279,23 @@ const Account = () => {
               </Card>
             </TabsContent>
 
-            <TabsContent value="addresses" className="mt-6">
-              <Card>
-                <CardHeader>
-                  <CardTitle>Saved Addresses</CardTitle>
-                  <CardDescription>Addresses from your orders</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  {addresses.length === 0 ? (
-                    <div className="text-center py-12">
-                      <MapPin className="mx-auto h-12 w-12 text-muted-foreground mb-4" />
-                      <p className="text-muted-foreground">No addresses found</p>
-                      <p className="text-sm text-muted-foreground mt-2">
-                        Your addresses will appear here after you place an order
-                      </p>
-                    </div>
-                  ) : (
-                    <div className="grid gap-4 md:grid-cols-2">
-                      {addresses.map((address, index) => (
-                        <Card key={index} className="border">
-                          <CardHeader className="pb-3">
-                            <div className="flex items-center justify-between">
-                              <CardTitle className="text-base">{address.type} Address</CardTitle>
-                              <Badge variant="outline">{address.type}</Badge>
-                            </div>
-                          </CardHeader>
-                          <CardContent className="space-y-1 text-sm">
-                            <p className="font-medium">{address.name}</p>
-                            <p>{address.address}</p>
-                            <p>
-                              {address.city}, {address.state} {address.postcode}
-                            </p>
-                            <p>{address.country}</p>
-                            {address.phone && <p className="pt-2">Phone: {address.phone}</p>}
-                            {address.email && <p>Email: {address.email}</p>}
-                          </CardContent>
-                        </Card>
-                      ))}
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
+            <TabsContent value="membership" className="mt-6">
+              <MembershipPanel />
             </TabsContent>
 
-            <TabsContent value="details" className="mt-6">
+            <TabsContent value="rewards" className="mt-6">
+              <RewardsPanel />
+            </TabsContent>
+
+            <TabsContent value="referral" className="mt-6">
+              <ReferralPanel />
+            </TabsContent>
+
+            <TabsContent value="birthday" className="mt-6">
+              <BirthdayPanel />
+            </TabsContent>
+
+            <TabsContent value="profile" className="mt-6 space-y-6">
               <Card>
                 <CardHeader>
                   <div className="flex items-center justify-between">
@@ -388,7 +369,7 @@ const Account = () => {
                           ) : (
                             <>
                               <FloppyDisk className="mr-2 h-4 w-4" />
-                              FloppyDisk Changes
+                              Save Changes
                             </>
                           )}
                         </Button>
@@ -407,6 +388,46 @@ const Account = () => {
                       </div>
                     )}
                   </div>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardHeader>
+                  <CardTitle>Saved Addresses</CardTitle>
+                  <CardDescription>Addresses from your orders</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {addresses.length === 0 ? (
+                    <div className="text-center py-12">
+                      <MapPin className="mx-auto h-12 w-12 text-muted-foreground mb-4" />
+                      <p className="text-muted-foreground">No addresses found</p>
+                      <p className="text-sm text-muted-foreground mt-2">
+                        Your addresses will appear here after you place an order
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="grid gap-4 md:grid-cols-2">
+                      {addresses.map((address, index) => (
+                        <Card key={index} className="border">
+                          <CardHeader className="pb-3">
+                            <div className="flex items-center justify-between">
+                              <CardTitle className="text-base">{address.type} Address</CardTitle>
+                              <Badge variant="outline">{address.type}</Badge>
+                            </div>
+                          </CardHeader>
+                          <CardContent className="space-y-1 text-sm">
+                            <p className="font-medium">{address.name}</p>
+                            <p>{address.address}</p>
+                            <p>
+                              {address.city}, {address.state} {address.postcode}
+                            </p>
+                            <p>{address.country}</p>
+                            {address.phone && <p className="pt-2">Phone: {address.phone}</p>}
+                            {address.email && <p>Email: {address.email}</p>}
+                          </CardContent>
+                        </Card>
+                      ))}
+                    </div>
+                  )}
                 </CardContent>
               </Card>
             </TabsContent>
@@ -490,7 +511,7 @@ const Account = () => {
 
       if (data?.success) {
         // Login user
-        login(phoneNumber, data.user?.name || name, data.user?.email || email);
+        login(phoneNumber, data.user?.name || name, data.user?.email || email, data.sessionToken);
         toast.success("Login successful!");
         setStep("success");
         setTimeout(() => {

@@ -9,6 +9,7 @@ import { useCart } from "@/contexts/CartContext";
 import { useToast } from "@/hooks/use-toast";
 import { useWooCommercePaymentGateways, useCreateOrder } from "@/hooks/useWooCommerce";
 import { supabase } from "@/integrations/supabase/client";
+import CheckoutRewards from "@/components/checkout/CheckoutRewards";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -43,6 +44,7 @@ const Checkout = () => {
     saveInfo: true,
   });
 
+  const [birthday, setBirthday] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<string>("");
   // WooCommerce's Cashfree plugin registers its gateway id as "cashfree"
   const isCashfree = (paymentMethod || "").toLowerCase().includes("cashfree");
@@ -105,8 +107,16 @@ const Checkout = () => {
   const formatPrice = (price: number) =>
     `Rs. ${price.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
-  const handleApplyCoupon = async () => {
-    const code = couponInput.trim();
+  const cancelOrder = async (order: { id: number; order_key?: string }) => {
+    const { error } = await supabase.functions.invoke("woocommerce-orders", {
+      method: "PUT",
+      body: { id: order.id, order_key: order.order_key, status: "cancelled" },
+    });
+    if (error) console.error("Failed to cancel order:", error);
+  };
+
+  const handleApplyCoupon = async (rewardCode?: string) => {
+    const code = (rewardCode ?? couponInput).trim();
     if (!code) {
       setCouponError("Please enter a coupon code.");
       return;
@@ -359,7 +369,8 @@ const Checkout = () => {
         ...(appliedCoupon ? { coupon_lines: [{ code: appliedCoupon.code }] } : {}),
         meta_data: [
           { key: "whatsapp_number", value: formData.whatsapp },
-          { key: "alternate_phone", value: formData.alternatePhone }
+          { key: "alternate_phone", value: formData.alternatePhone },
+          ...(birthday ? [{ key: "kayals_birthday", value: birthday }] : [])
         ]
       };
 
@@ -378,14 +389,7 @@ const Checkout = () => {
         // re-setting line totals below would strip it. Don't charge an amount
         // the shopper wasn't shown: cancel this order and let them re-apply.
         if (appliedCoupon) {
-          try {
-            await supabase.functions.invoke("woocommerce-orders", {
-              method: "PUT",
-              body: { id: response.id, status: "cancelled" },
-            });
-          } catch (cancelError) {
-            console.error("Failed to cancel coupon-mismatch order:", cancelError);
-          }
+          await cancelOrder(response);
           setAppliedCoupon(null);
           toast({
             variant: "destructive",
@@ -396,67 +400,15 @@ const Checkout = () => {
           return;
         }
 
-        // Attempt to fix the order total via update
-        try {
-          const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
-          const supabaseKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
-          const fixResponse = await fetch(
-            `${supabaseUrl}/functions/v1/woocommerce-orders?id=${response.id}`,
-            {
-              method: "PUT",
-              headers: {
-                "apikey": supabaseKey,
-                "Authorization": `Bearer ${supabaseKey}`,
-                "Content-Type": "application/json",
-              },
-              body: JSON.stringify({
-                id: response.id,
-                line_items: items.map(item => ({
-                  id: response.line_items?.find((li: any) =>
-                    li.product_id === parseInt(item.product.id)
-                  )?.id,
-                  product_id: parseInt(item.product.id),
-                  variation_id: item.variationId,
-                  quantity: item.quantity,
-                  subtotal: String(item.product.price * item.quantity),
-                  total: String(item.product.price * item.quantity),
-                })),
-              }),
-            }
-          );
-          if (fixResponse.ok) {
-            const fixedOrder = await fixResponse.json();
-            const fixedTotal = parseFloat(fixedOrder.total);
-            console.log("Order total corrected:", { order_id: response.id, corrected_total: fixedTotal });
-            if (!fixedTotal || Math.abs(fixedTotal - totalAmount) > 1) {
-              toast({
-                variant: "destructive",
-                title: "Order Error",
-                description: "Could not set correct order total. Please try again or contact support.",
-              });
-              setIsProcessing(false);
-              return;
-            }
-          } else {
-            console.error("Failed to fix order total:", await fixResponse.text());
-            toast({
-              variant: "destructive",
-              title: "Order Error",
-              description: "Order total mismatch detected. Please try again or contact support.",
-            });
-            setIsProcessing(false);
-            return;
-          }
-        } catch (fixError) {
-          console.error("Error fixing order total:", fixError);
-          toast({
-            variant: "destructive",
-            title: "Order Error",
-            description: "Order total mismatch detected. Please try again or contact support.",
-          });
-          setIsProcessing(false);
-          return;
-        }
+        // Never charge a different amount from the one shown.
+        await cancelOrder(response);
+        toast({
+          variant: "destructive",
+          title: "Order Error",
+          description: "Order total mismatch detected. Please try again or contact support.",
+        });
+        setIsProcessing(false);
+        return;
       }
 
       if (paymentMethod === "razorpay") {
@@ -588,7 +540,7 @@ const Checkout = () => {
                 try {
                   const { error: cancelError } = await supabase.functions.invoke("woocommerce-orders", {
                     method: "PUT",
-                    body: { id: response.id, status: "cancelled" },
+                    body: { id: response.id, order_key: response.order_key, status: "cancelled" },
                   });
                   if (cancelError) {
                     console.error("Failed to cancel order in WooCommerce:", cancelError);
@@ -617,6 +569,7 @@ const Checkout = () => {
                 method: "PUT",
                 body: {
                   id: response.id,
+                  order_key: response.order_key,
                   status: "failed",
                   meta_data: [
                     { key: "_razorpay_failure_reason", value: failResponse.error?.description || "Payment failed" },
@@ -1162,6 +1115,17 @@ const Checkout = () => {
                   </div>
                 </div>
 
+                <CheckoutRewards
+                  birthday={birthday}
+                  onBirthdayChange={setBirthday}
+                  phone={formData.whatsapp}
+                  name={formData.name}
+                  email={formData.email}
+                  appliedCode={appliedCoupon?.code}
+                  disabled={isProcessing || isApplyingCoupon}
+                  onApply={handleApplyCoupon}
+                />
+
                 {/* Payment Method */}
                 <div>
                   <h2 className="text-xl font-bold mb-4">Payment Method</h2>
@@ -1279,7 +1243,7 @@ const Checkout = () => {
                           <Button
                             type="button"
                             variant="outline"
-                            onClick={handleApplyCoupon}
+                            onClick={() => handleApplyCoupon()}
                             disabled={isApplyingCoupon || isProcessing || !couponInput.trim()}
                             className="shrink-0"
                           >

@@ -44,9 +44,9 @@ const TrackOrder = () => {
             const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
             const supabaseKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 
-            // Fetch orders by email
+            // Look up one order by its ID and billing email
             const response = await fetch(
-                `${supabaseUrl}/functions/v1/woocommerce-orders?email=${encodeURIComponent(email)}`,
+                `${supabaseUrl}/functions/v1/woocommerce-orders?order_id=${encodeURIComponent(orderId.trim())}&email=${encodeURIComponent(email)}`,
                 {
                     method: "GET",
                     headers: {

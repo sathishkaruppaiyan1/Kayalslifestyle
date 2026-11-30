@@ -26,6 +26,7 @@ import CartDrawer from "./components/cart/CartDrawer";
 import QuickViewModal from "./components/product/QuickViewModal";
 import SearchModal from "./components/search/SearchModal";
 import RouteLoading from "./components/ui/RouteLoading";
+import { captureReferral } from "./hooks/useRewards";
 
 // Lazy load pages
 const Index = lazy(() => import("./pages/Index"));
@@ -48,6 +49,9 @@ const WordPressPageKeyed = (props: { routeSlug?: string }) => {
   const { pathname } = useLocation();
   return <WordPressPage key={pathname} {...props} />;
 };
+
+// Read ?ref=CODE before the router can change the address.
+captureReferral();
 
 const App = () => (
   <IconContext.Provider value={{ weight: "regular", size: 24, mirrored: false }}>

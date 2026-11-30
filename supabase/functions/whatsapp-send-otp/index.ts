@@ -206,6 +206,9 @@ serve(async (req) => {
       return json({ success: false, error: 'Could not generate OTP. Please try again.' }, 500);
     }
 
+    // A new code gets a fresh set of attempts. Ignored if the column is not there yet.
+    await supabase.from('otps').update({ attempts: 0 }).eq('phone_key', phoneKey);
+
     // Authentication template: WATI puts the same code in the copy-code button.
     const result = await sendTemplate({
       to: phoneKey,

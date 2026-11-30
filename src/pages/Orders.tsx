@@ -139,7 +139,7 @@ const Orders = () => {
       if (error) throw error;
 
       if (data?.success) {
-        login(phoneNumber, data.user?.name || name, data.user?.email || email);
+        login(phoneNumber, data.user?.name || name, data.user?.email || email, data.sessionToken);
         toast.success("Login successful!");
       } else {
         throw new Error(data?.error || "Invalid OTP");

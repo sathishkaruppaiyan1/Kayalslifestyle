@@ -65,3 +65,6 @@ verify_jwt = false
 
 [functions.woocommerce-payment-gateways]
 verify_jwt = false
+
+[functions.loyalty]
+verify_jwt = false

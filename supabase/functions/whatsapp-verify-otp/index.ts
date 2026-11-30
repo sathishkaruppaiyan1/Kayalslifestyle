@@ -26,6 +26,25 @@ function json(body: unknown, status = 200) {
   });
 }
 
+/* Signed session token — checked by the loyalty and woocommerce-orders functions. */
+const b64url = (bytes: Uint8Array) =>
+  btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+async function signSession(phone: string): Promise<string> {
+  const secret = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+  if (!secret) throw new Error('SUPABASE_SERVICE_ROLE_KEY is not configured');
+  const payload = b64url(
+    new TextEncoder().encode(JSON.stringify({ phone, exp: Date.now() + 180 * 24 * 60 * 60 * 1000 })),
+  );
+  const key = await crypto.subtle.importKey(
+    'raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'],
+  );
+  const signature = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(payload));
+  return `${payload}.${b64url(new Uint8Array(signature))}`;
+}
+
+const MAX_ATTEMPTS = 5;
+
 /* ====================================================================== */
 
 // Verification is provider-agnostic: it only reads the OTP this project stored
@@ -91,6 +110,13 @@ serve(async (req) => {
     }
 
     if (otpData.otp !== otp) {
+      // Limit guessing. The attempts column comes from the 20261130 migration.
+      const attempts = Number(otpData.attempts ?? 0) + 1;
+      if (attempts >= MAX_ATTEMPTS) {
+        await deleteOtp();
+        return json({ error: 'Too many wrong attempts. Please request a new OTP.' }, 429);
+      }
+      await supabase.from('otps').update({ attempts }).eq('id', otpData.id);
       return json({ error: 'Invalid OTP. Please try again.' }, 400);
     }
 
@@ -116,13 +142,7 @@ serve(async (req) => {
     // One-time use
     await deleteOtp();
 
-    const sessionToken = btoa(
-      JSON.stringify({
-        phoneNumber: localPhone,
-        userId: userData?.id || localPhone,
-        expiresAt: Date.now() + 30 * 24 * 60 * 60 * 1000,
-      }),
-    );
+    const sessionToken = await signSession(localPhone);
 
     return json({
       success: true,
