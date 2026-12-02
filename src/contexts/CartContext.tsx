@@ -13,6 +13,15 @@ interface CartItem {
 
 type Extras = Record<string, string> | undefined;
 
+/** The product with the price of the chosen variation (variations can cost differently). */
+const withVariationPrice = (product: Product, size?: string, color?: string, extras?: Extras): Product => {
+  if (product.type !== 'variable' || !product.variations?.length) return product;
+  const matches = product.variations.filter((v) => variationMatches(v, size, color, extras));
+  // Only trust an unambiguous match; otherwise keep the listed price.
+  const price = matches.length === 1 ? matches[0].price : null;
+  return price ? { ...product, price } : product;
+};
+
 // Two extras maps are the same selection when they hold the same key/values.
 export const sameExtras = (a: Extras, b: Extras): boolean => {
   const ea = Object.entries(a || {});
@@ -192,7 +201,7 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
             // Keep item but adjust quantity
             updatedItems.push({
               ...item,
-              product: freshProduct,
+              product: withVariationPrice(freshProduct, item.size, item.color, item.extras),
               quantity: matchingVariation.stockQuantity,
             });
             continue;
@@ -226,15 +235,15 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
           });
           updatedItems.push({
             ...item,
-            product: freshProduct,
+            product: withVariationPrice(freshProduct, item.size, item.color, item.extras),
             quantity: freshProduct.stockQuantity,
           });
           continue;
         }
       }
 
-      // Item is valid — update with fresh product data
-      updatedItems.push({ ...item, product: freshProduct });
+      // Item is valid — update with fresh product data (and the variation's own price)
+      updatedItems.push({ ...item, product: withVariationPrice(freshProduct, item.size, item.color, item.extras) });
     }
 
     // Update cart with validated items (removes out-of-stock, adjusts quantities)
@@ -345,7 +354,7 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
         return updated;
       }
 
-      return [...prev, { product, quantity, size, color, extras, image, variationId }];
+      return [...prev, { product: withVariationPrice(product, size, color, extras), quantity, size, color, extras, image, variationId }];
     });
     setIsOpen(true);
   };

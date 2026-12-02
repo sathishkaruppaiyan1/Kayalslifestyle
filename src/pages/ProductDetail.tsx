@@ -183,6 +183,28 @@ const ProductDetail = () => {
     );
   };
 
+  // The variation the shopper has fully chosen, if any. Variations can have their own prices.
+  const chosenVariation = (() => {
+    if (!product || product.type !== "variable" || !product.variations?.length) return undefined;
+    if (product.sizes.length > 0 && !selectedSize) return undefined;
+    if (product.colors && product.colors.length > 0 && !selectedColor) return undefined;
+    if (extraAttributes.some((a) => !selectedExtras[a.name])) return undefined;
+    const matches = product.variations.filter(
+      (v) =>
+        (!selectedSize || v.size === selectedSize) &&
+        (!selectedColor || v.color.toLowerCase() === selectedColor.toLowerCase()) &&
+        Object.entries(selectedExtras).every(([k, val]) => !v.extras?.[k] || v.extras[k] === val),
+    );
+    return matches.length === 1 ? matches[0] : undefined;
+  })();
+  const displayPrice = chosenVariation?.price ?? product?.price ?? 0;
+  const displayOriginal = chosenVariation
+    ? chosenVariation.regularPrice ?? undefined
+    : product?.originalPrice;
+  // Before a full choice, show "From" when the variations cost different amounts.
+  const variationPrices = (product?.variations ?? []).map((v) => v.price ?? product?.price ?? 0);
+  const hasPriceRange = !chosenVariation && new Set(variationPrices).size > 1;
+
   const availableStock = getAvailableStock();
   const maxQuantity = availableStock !== null ? availableStock : Infinity;
 
@@ -648,14 +670,17 @@ const ProductDetail = () => {
                 {product.name}
               </h1>
               <div className="flex items-center gap-3 mt-2">
-                <span className="text-xl font-bold text-brand-ink">{formatPrice(product.price)}</span>
-                {product.originalPrice && product.originalPrice > product.price && (
+                <span className="text-xl font-bold text-brand-ink">
+                  {hasPriceRange && <span className="text-sm font-medium text-muted-foreground mr-1">From</span>}
+                  {formatPrice(hasPriceRange ? Math.min(...variationPrices) : displayPrice)}
+                </span>
+                {!hasPriceRange && displayOriginal && displayOriginal > displayPrice && (
                   <>
                     <span className="text-muted-foreground/60 line-through text-lg">
-                      {formatPrice(product.originalPrice)}
+                      {formatPrice(displayOriginal)}
                     </span>
                     <span className="text-sm font-bold text-destructive border border-destructive px-2 py-0.5 rounded-sm">
-                      {Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100)}% OFF
+                      {Math.round(((displayOriginal - displayPrice) / displayOriginal) * 100)}% OFF
                     </span>
                   </>
                 )}

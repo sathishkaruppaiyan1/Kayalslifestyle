@@ -9,6 +9,8 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 //                                { action: "profile", name?, email?, birthday? }
 //                                { action: "claim", type: "birthday"|"tier"|"referral", referral_code? }
 //                                { action: "redeem", slab }
+//                                { action: "spin_status" } | { action: "spin" }
+// POST (no login needed)         { action: "spin_config" }   the wheel's slices
 //
 // Secrets: WOOCOMMERCE_STORE_URL, KAYALS_REWARDS_KEY (shown in WooCommerce → Kayals Rewards)
 
@@ -45,18 +47,14 @@ async function phoneFromToken(token: string | null): Promise<string | null> {
   }
 }
 
+// Actions anyone may call; everything else needs a verified login.
+const PUBLIC_ACTIONS = ["spin_config"];
+
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
 
   try {
-    const phone = await phoneFromToken(req.headers.get("x-customer-token"));
-    if (!phone) return json({ error: "Please log in again." }, 401);
-
-    const storeUrl = Deno.env.get("WOOCOMMERCE_STORE_URL")?.replace(/\/+$/, "");
-    const apiKey = Deno.env.get("KAYALS_REWARDS_KEY");
-    if (!storeUrl || !apiKey) return json({ error: "Rewards are not set up yet." }, 503);
-
     const body = await req.json();
     const action = String(body?.action ?? "");
     const fields: Record<string, string[]> = {
@@ -64,13 +62,24 @@ serve(async (req) => {
       profile: ["name", "email", "birthday"],
       claim: ["type", "referral_code"],
       redeem: ["slab"],
+      spin_config: [],
+      spin_status: [],
+      spin: [],
     };
     if (!Object.hasOwn(fields, action)) return json({ error: "Unknown action" }, 400);
 
-    const payload: Record<string, unknown> = { phone };
+    const phone = await phoneFromToken(req.headers.get("x-customer-token"));
+    if (!phone && !PUBLIC_ACTIONS.includes(action)) return json({ error: "Please log in again." }, 401);
+
+    const storeUrl = Deno.env.get("WOOCOMMERCE_STORE_URL")?.replace(/\/+$/, "");
+    const apiKey = Deno.env.get("KAYALS_REWARDS_KEY");
+    if (!storeUrl || !apiKey) return json({ error: "Rewards are not set up yet." }, 503);
+
+    const payload: Record<string, unknown> = phone ? { phone } : {};
     for (const f of fields[action]) if (body[f] !== undefined) payload[f] = body[f];
 
-    const res = await fetch(`${storeUrl}/wp-json/kayals-rewards/v1/${action}`, {
+    // spin_config -> /spin-config
+    const res = await fetch(`${storeUrl}/wp-json/kayals-rewards/v1/${action.replace("_", "-")}`, {
       method: "POST",
       headers: { "Content-Type": "application/json", "X-Kayals-Key": apiKey },
       body: JSON.stringify(payload),

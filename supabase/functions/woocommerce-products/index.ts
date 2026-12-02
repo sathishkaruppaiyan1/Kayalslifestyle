@@ -245,6 +245,11 @@ serve(async (req) => {
       (p.attributes || [])
         .filter((a: any) => a.variation && !isCoreAttr(a.name) && Array.isArray(a.options) && a.options.length > 0)
         .map((a: any) => ({ name: String(a.name).trim(), options: a.options.map((o: any) => String(o).trim()) }));
+    // A variation's own price; null when it simply inherits the parent's.
+    const variationPrice = (v: any, field: 'price' | 'regular_price' = 'price'): number | null => {
+      const n = parseFloat(v?.[field]);
+      return Number.isFinite(n) && n > 0 ? n : null;
+    };
     const getVariationExtras = (v: any): Record<string, string> => {
       const out: Record<string, string> = {};
       for (const a of v.attributes || []) {
@@ -627,6 +632,8 @@ serve(async (req) => {
             color: colorAttr?.option?.trim() || 'Default',
             size: sizeAttr?.option?.trim() || null,
             extras: getVariationExtras(variation),
+            price: variationPrice(variation),
+            regularPrice: variationPrice(variation, 'regular_price'),
             stockQuantity: variation.stock_quantity !== null && variation.stock_quantity !== undefined
               ? parseInt(variation.stock_quantity)
               : null,
@@ -903,6 +910,8 @@ serve(async (req) => {
             color: v.attributes?.find((a: any) => a.name?.toLowerCase() === 'color' || a.name?.toLowerCase() === 'colour')?.option?.trim() || 'Default',
             size: v.attributes?.find((a: any) => a.name?.toLowerCase() === 'size')?.option?.trim() || null,
             extras: getVariationExtras(v),
+            price: variationPrice(v),
+            regularPrice: variationPrice(v, 'regular_price'),
             stockQuantity: v.stock_quantity !== null && v.stock_quantity !== undefined ? parseInt(v.stock_quantity) : null,
             stockStatus: v.stock_status || 'instock',
             manageStock: v.manage_stock || false,
@@ -1058,6 +1067,8 @@ serve(async (req) => {
               color: v.attributes?.find((a: any) => a.name?.toLowerCase() === 'color' || a.name?.toLowerCase() === 'colour')?.option?.trim() || 'Default',
               size: v.attributes?.find((a: any) => a.name?.toLowerCase() === 'size')?.option?.trim() || null,
               extras: getVariationExtras(v),
+            price: variationPrice(v),
+            regularPrice: variationPrice(v, 'regular_price'),
               stockQuantity: v.stock_quantity !== null && v.stock_quantity !== undefined ? parseInt(v.stock_quantity) : null,
               stockStatus: v.stock_status || 'instock',
               manageStock: v.manage_stock || false,

@@ -139,9 +139,10 @@ serve(async (req) => {
           if (!productId || !Number.isInteger(quantity) || quantity < 1) throw new Refused("Invalid order item.");
           const product = await get(`products/${productId}`);
           const variation = variationId ? await get(`products/${productId}/variations/${variationId}`) : null;
-          const listed = [product.price, variation?.price].map(Number).filter((p) => p > 0);
+          // A variation with its own price must be charged that price; one without inherits the product's.
+          const unitPrice = Number(variation?.price) > 0 ? Number(variation.price) : Number(product.price);
           const total = Number(item.total);
-          if (!listed.some((price) => Math.abs(price * quantity - total) <= 1)) {
+          if (!(unitPrice > 0) || Math.abs(unitPrice * quantity - total) > 1) {
             throw new Refused(`The price of ${product.name} has changed. Please remove it from your cart and add it again.`);
           }
           return {

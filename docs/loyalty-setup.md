@@ -37,3 +37,11 @@ Zip with a tool that writes forward-slash paths (not Windows PowerShell `Compres
 - Points are earned on order total minus shipping, from the day points are switched on. Cancelled or refunded orders take them back. Partial refunds do not.
 - Membership counts all completed orders for the phone number, including old ones.
 - The customer saves a birthday once; change it under Kayals Rewards → Edit a customer.
+
+## Spin wheel (optional add-on)
+1. WordPress: add a **second** snippet from `wordpress/kayals-rewards/kayals-spin-wheel.php` (without the first `<?php` line). It needs the Kayals Rewards snippet to stay active.
+2. WooCommerce → Kayals Spin Wheel: edit the slices, tick **On**, save.
+3. Supabase: redeploy `loyalty` (it gained three actions).
+4. Website: upload the new build.
+
+The button appears on every page except checkout. Prizes are single-use coupons tied to the winner's phone number; they show up in My Account → My Rewards and in checkout's offer list.

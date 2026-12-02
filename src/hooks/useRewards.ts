@@ -67,7 +67,7 @@ export const savedReferral = () => {
   }
 };
 
-async function call<T>(token: string, body: Record<string, unknown>, onExpired: () => void): Promise<T> {
+export async function callLoyalty<T>(token: string, body: Record<string, unknown>, onExpired: () => void): Promise<T> {
   const url = import.meta.env.VITE_SUPABASE_URL;
   const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
   const res = await fetch(`${url}/functions/v1/loyalty`, {
@@ -101,23 +101,23 @@ export const useRewards = () => {
     staleTime: 0,
     gcTime: 0,
     retry: 1,
-    queryFn: () => call<Rewards>(token, { action: "dashboard" }, logout),
+    queryFn: () => callLoyalty<Rewards>(token, { action: "dashboard" }, logout),
   });
 
   const saveProfile = useMutation({
     mutationFn: (fields: { name?: string; email?: string; birthday?: string }) =>
-      call<Rewards>(token, { action: "profile", ...fields }, logout),
+      callLoyalty<Rewards>(token, { action: "profile", ...fields }, logout),
     onSuccess: (data) => queryClient.setQueryData(queryKey, data),
   });
 
   const redeem = useMutation({
-    mutationFn: (slab: number) => call<Rewards>(token, { action: "redeem", slab }, logout),
+    mutationFn: (slab: number) => callLoyalty<Rewards>(token, { action: "redeem", slab }, logout),
     onSuccess: (data) => queryClient.setQueryData(queryKey, data),
   });
 
   const claim = useMutation({
     mutationFn: (input: { type: OfferType; referral_code?: string }) =>
-      call<{ code: string }>(token, { action: "claim", ...input }, logout),
+      callLoyalty<{ code: string }>(token, { action: "claim", ...input }, logout),
   });
 
   return { ...query, saveProfile, redeem, claim };

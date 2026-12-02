@@ -23,6 +23,9 @@ export interface Variation {
   size: string | null;
   /** Values of any other variation attributes (e.g. { Model: "iPhone 15" }) */
   extras?: Record<string, string>;
+  /** This variation's own price; null/absent means it uses the product price */
+  price?: number | null;
+  regularPrice?: number | null;
   stockQuantity: number | null;
   stockStatus: string;
   manageStock: boolean;

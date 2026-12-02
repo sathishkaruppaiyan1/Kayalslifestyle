@@ -3,6 +3,7 @@ import Header from "./Header";
 import Footer from "./Footer";
 import MobileNav from "./MobileNav";
 import FloatingWhatsAppButton from "./FloatingWhatsAppButton";
+import SpinWheel from "@/components/spin/SpinWheel";
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -18,6 +19,7 @@ const Layout = ({ children, mainClassName = "" }: LayoutProps) => {
       <Footer />
       <MobileNav />
       <FloatingWhatsAppButton />
+      <SpinWheel />
     </div>
   );
 };
